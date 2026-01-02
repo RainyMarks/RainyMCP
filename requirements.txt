@@ -1,0 +1,11 @@
+# Rainy MCP Server 依赖
+# 真正的 SSE MCP 实现，无需 mcp 包
+
+# ASGI 服务器
+uvicorn>=0.20.0
+
+# Web 框架
+starlette>=0.25.0
+
+# 类型注解支持
+typing-extensions>=4.0.0
