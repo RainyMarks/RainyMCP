@@ -1,91 +1,47 @@
-# Rainy MCP Server 
+# RainyMCP
 
-一个真正支持 AI IDE（暂不支持Antigravity）的 Rainy MCP 服务器，实现了符合 MCP (Model Context Protocol) 规范的 SSE 传输层。（由 RainyMarks 开发）
+A self-contained **Model Context Protocol (MCP)** server over SSE (Server-Sent Events) wrapping `tshark` (Wireshark CLI) for passive network packet analysis, TLS/SSL handshake inspection, IPSec/ISAKMP parsing, DNS analysis, and X.509 certificate auditing.
 
-## 特性
+## Key Features
 
-- **真正的 SSE 实现**：完整实现 MCP SSE 传输规范，支持 EventSource 长连接
-- **会话管理**：自动管理客户端会话生命周期，支持超时清理
-- **异步工具调用**：工具执行不阻塞主线程，结果通过 SSE 推送
-- **23 个强大工具**：覆盖网络抓包、TLS/SSL分析、IPSec/ISAKMP、数字证书解析等场景
-- **期末考试专用**：支持 SM2/SM3/SM4 国密分析，TLS握手分析，证书公钥提取等
-- **零外部 MCP 依赖**：完全自包含实现，无需安装 `mcp` 包
+- **Spec-Compliant MCP over SSE**: Built with Starlette & Uvicorn using zero external MCP SDK dependencies; manages per-client SSE sessions with automatic timeout cleanup and non-blocking async tool execution.
+- **23 Passive Traffic & Protocol Inspection Tools**: Covers packet statistics, field extraction, TCP/UDP stream reassembly, HTTP object extraction, DNS inspection, TLS/SSL handshakes, IPSec/ISAKMP exchanges, X.509 certificates, and RSA/ECC/SM2/SM3 cryptographic fields.
+- **Defensive Analysis & Diagnostics**: Includes transport error analysis (retransmissions, lost segments, malformed packets), anomaly summaries, and IP conversation graphs for offline PCAPs and authorized local captures.
+- **Configurable Output Controls**: Certificate/signature tools support `full_output` (default `false`) to inspect untruncated fields; stream reassembly tools support `max_lines` (default `2000`, `<=0` for unlimited).
 
-## 架构
+## Architecture
 
-```
-┌─────────────────┐     GET /sse      ┌──────────────────┐
-│   Cursor IDE    │ ◄───────────────► │  SSE MCP Server  │
-│  (MCP Client)   │                   │                  │
-│                 │  POST /messages   │  - SessionMgr    │
-│                 │ ────────────────► │  - ToolRegistry  │
-│                 │                   │  - RainyMCP      │
-└─────────────────┘                   └──────────────────┘
-                                              │
-                                              ▼
-                                      ┌──────────────┐
-                                      │   tshark     │
-                                      │ (Wireshark)  │
-                                      └──────────────┘
+```text
+┌─────────────────┐     GET /sse       ┌──────────────────┐
+│   MCP Client    │ ◄────────────────► │  SSE MCP Server  │
+│ (IDE / Agent)   │                    │                  │
+│                 │  POST /messages    │  - SessionMgr    │
+│                 │ ─────────────────► │  - ToolRegistry  │
+└─────────────────┘                    │  - RainyMCP      │
+                                       └────────┬─────────┘
+                                                │
+                                                ▼
+                                       ┌──────────────────┐
+                                       │     tshark       │
+                                       │  (Wireshark CLI) │
+                                       └──────────────────┘
 ```
 
-## 前置要求
+## Prerequisites
 
 - Python 3.8+
-- Wireshark (需要 `tshark` 命令行工具)
+- Wireshark / `tshark` available in `PATH` (or passed via `--tshark-path`)
 
-### 安装 Wireshark
-
-**Windows:**
-- 下载安装 [Wireshark](https://www.wireshark.org/download.html)
-- 确保安装时勾选 "TShark" 组件
-- 将 Wireshark 安装目录添加到系统 PATH（如 `C:\Program Files\Wireshark`）
-
-**macOS:**
-```bash
-brew install wireshark
-```
-
-**Linux (Ubuntu/Debian):**
-```bash
-sudo apt install tshark
-```
-
-## 安装
+## Installation & Quick Start
 
 ```bash
-# 克隆项目
-git clone <repository-url>
-cd Rainy_mcp
-
-# 安装依赖
+git clone https://github.com/RainyMarks/RainyMCP.git
+cd RainyMCP
 pip install -r requirements.txt
+python rainy_mcp.py --host 127.0.0.1 --port 3000
 ```
 
-## 使用方法
-
-### 1. 启动服务器
-
-```bash
-python rainy_mcp.py
-```
-
-可选参数：
-```bash
-python rainy_mcp.py --host 127.0.0.1 --port 3000 --tshark-path /path/to/tshark
-```
-
-启动成功后会显示：
-```
-服务器地址: http://127.0.0.1:3000
-SSE 端点: http://127.0.0.1:3000/sse
-消息端点: http://127.0.0.1:3000/messages
-已注册 8 个 Rainy 工具
-```
-
-### 2. 配置 Cursor IDE
-
-在项目根目录创建 `mcp.json`（或 `.cursor/mcp.json`）：
+Configure your MCP client (e.g., `mcp.json`):
 
 ```json
 {
@@ -97,204 +53,63 @@ SSE 端点: http://127.0.0.1:3000/sse
 }
 ```
 
-### 3. 在 Cursor 中使用
+## Available Tools (23)
 
-重启 Cursor 或刷新 MCP 连接后，可以直接使用 Rainy 工具：
+### Core Packet & Traffic Analysis (8)
+| Tool | Description |
+| --- | --- |
+| `list_interfaces` | List available local network interfaces |
+| `capture_live` | Live packet capture with BPF filter and packet/duration bounds (requires admin/root) |
+| `analyze_pcap` | Parse offline `.pcap` / `.pcapng` files with display filters |
+| `get_protocols` | List protocols supported by the local `tshark` build |
+| `get_packet_statistics` | I/O, conversation, and endpoint statistics |
+| `extract_fields` | Extract and aggregate specific Wireshark display fields |
+| `analyze_protocols` | Inspect HTTP, TCP, DNS, and related protocol payloads |
+| `analyze_errors` | Diagnose malformed packets, retransmissions, duplicate ACKs, and lost segments |
 
-> "帮我分析这个 pcap 文件中的 HTTP 流量"
->
-> "列出所有可用的网络接口"
->
-> "提取流量包中的所有 IP 地址"
+### TLS/SSL, IPSec & X.509 Inspection (8)
+| Tool | Description |
+| --- | --- |
+| `analyze_tls_handshake` | Inspect TLS ClientHello/ServerHello randoms, extensions, and negotiated parameters |
+| `extract_certificates` | Extract leaf and intermediate certificates from TLS handshakes |
+| `get_cipher_suites` | Enumerate offered and selected TLS cipher suites |
+| `analyze_ipsec` | Inspect ESP/AH IPSec packets |
+| `analyze_isakmp` | Analyze IKE/ISAKMP negotiations, DH key exchange, and certificates |
+| `parse_certificate` | Parse X.509 certificate metadata, serial numbers, public keys, and digest values (incl. SM3) |
+| `extract_public_key` | Extract RSA, ECC, or SM2 public keys from certificates |
+| `get_signature_value` | Inspect `ServerKeyExchange` and certificate signature values (incl. SM2) |
 
-## 可用工具 (23个)
+### Stream Reassembly & Anomaly Summaries (7)
+| Tool | Description |
+| --- | --- |
+| `follow_tcp_stream` | Reassemble TCP streams |
+| `follow_udp_stream` | Reassemble UDP streams |
+| `extract_http_objects` | Extract transferred HTTP objects from captures |
+| `analyze_dns_detail` | Deep inspection of DNS queries and responses |
+| `detect_anomalies` | Flag port scans and suspicious traffic patterns in captures |
+| `generate_traffic_summary` | Produce structured traffic overview reports |
+| `get_conversation_graph` | Export IP conversation graph data |
 
-### 基础工具 (8个)
+## Example Analysis Workflows
 
-| 工具名称 | 描述 |
-|---------|------|
-| `list_interfaces` | 列出所有可用的网络接口 |
-| `capture_live` | 实时抓包分析，支持过滤器 |
-| `analyze_pcap` | 分析 pcap/pcapng 文件内容 |
-| `get_protocols` | 获取 tshark 支持的协议列表 |
-| `get_packet_statistics` | 获取数据包统计信息（I/O、会话、端点） |
-| `extract_fields` | 提取数据包中的特定字段 |
-| `analyze_protocols` | 分析特定协议（HTTP、TCP、DNS 等） |
-| `analyze_errors` | 分析网络错误（重传、丢包等） |
+- **TLS & Certificate Auditing**: Inspect handshake random values, offered/selected cipher suites, certificate chains, public keys, and signature parameters from a PCAP capture.
+- **IPSec / IKE Inspection**: Trace ISAKMP negotiation packets, Diffie-Hellman key exchange payloads, and peer certificates.
+- **DNS & Transport Diagnostics**: Analyze DNS query/response structure, reassemble TCP/UDP flows, and isolate retransmissions or malformed packets.
 
-### 🎓 期末考试专用工具 (15个)
+## HTTP Endpoints
 
-#### TLS/SSL 分析
-| 工具名称 | 描述 | 考试用途 |
-|---------|------|---------|
-| `analyze_tls_handshake` | TLS 握手完整分析 | 🔥 提取 random 随机数、cipher_suites |
-| `extract_certificates` | 提取 TLS 证书 | 🔥 获取签名证书和加密证书 |
-| `get_cipher_suites` | 获取加密套件列表 | 🔥 找出四个 cipher suite |
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/` | `GET` | Server status page |
+| `/status` | `GET` | Server status JSON/page |
+| `/sse` | `GET` | MCP SSE stream (`text/event-stream`) |
+| `/messages` | `POST` | JSON-RPC message receiver |
 
-#### IPSec/ISAKMP 分析
-| 工具名称 | 描述 | 考试用途 |
-|---------|------|---------|
-| `analyze_ipsec` | 分析 ESP/AH 协议 | IPSec 协议分析 |
-| `analyze_isakmp` | IKE/ISAKMP 分析 | 🔥 主模式前四个包、DH公钥、证书 |
+## Troubleshooting
 
-#### 数字证书解析
-| 工具名称 | 描述 | 考试用途 |
-|---------|------|---------|
-| `parse_certificate` | X.509 证书深度解析 | 🔥 序列号、公钥、签名值、SM3摘要 |
-| `extract_public_key` | 提取公钥 | 🔥 RSA/SM2(512bit)/ECC 公钥 |
-| `get_signature_value` | 获取签名值 | 🔥 ServerKeyExchange签名、SM2签名 |
+- **Missing interfaces**: Live capture requires elevated privileges (Administrator on Windows or `root`/capture group on Linux).
+- **`tshark` not found**: Pass `--tshark-path` explicitly (e.g., `python rainy_mcp.py --tshark-path "C:\Program Files\Wireshark	shark.exe"`).
 
-#### 流重组与协议分析
-| 工具名称 | 描述 |
-|---------|------|
-| `follow_tcp_stream` | TCP 流追踪重组 |
-| `follow_udp_stream` | UDP 流追踪重组 |
-| `extract_http_objects` | HTTP 对象提取 |
-| `analyze_dns_detail` | DNS 深度分析 |
+## Security & License
 
-#### 安全检测与智能摘要
-| 工具名称 | 描述 |
-|---------|------|
-| `detect_anomalies` | 异常检测（端口扫描、可疑流量） |
-| `generate_traffic_summary` | 智能流量摘要报告 |
-| `get_conversation_graph` | IP 通信图谱数据 |
-
-> 输出控制：证书/签名相关工具（如 `analyze_tls_handshake`、`extract_certificates`、`parse_certificate`、`extract_public_key`、`get_signature_value`）新增参数 `full_output`（默认 false），开启后不再截断长字段；流重组工具 `follow_tcp_stream` / `follow_udp_stream` 新增 `max_lines`（默认 2000，<=0 表示不截断）。
-
-## 工具详细说明
-
-### list_interfaces
-列出系统上所有可用的网络接口。
-
-```json
-// 无需参数
-{}
-```
-
-### capture_live
-实时抓包分析。需要管理员/root 权限。
-
-```json
-{
-  "interface": "eth0",        // 必需：网络接口名称
-  "duration": 10,             // 可选：抓包时长（秒），默认 10
-  "filter": "tcp port 80",    // 可选：BPF 过滤器
-  "max_packets": 100          // 可选：最大数据包数，默认 100
-}
-```
-
-### analyze_pcap
-分析已保存的 pcap 文件。
-
-```json
-{
-  "file_path": "capture.pcap",  // 必需：文件路径
-  "filter": "http",             // 可选：显示过滤器
-  "max_packets": 100            // 可选：最大数据包数
-}
-```
-
-### extract_fields
-提取特定字段并统计。
-
-```json
-{
-  "file_path": "capture.pcap",
-  "fields": ["ip.src", "ip.dst"],  // 必需：字段列表
-  "filter": "",                     // 可选：显示过滤器
-  "max_packets": 5000               // 可选：最大数据包数
-}
-```
-
-### analyze_errors
-分析网络传输错误。
-
-```json
-{
-  "file_path": "capture.pcap",
-  "error_type": "all",  // 可选：all/malformed/tcp/retransmission/duplicate_ack/lost_segment
-  "max_packets": 5000
-}
-```
-
-## 🎓 期末考试场景示例
-
-### 第八章：TLS 分析
-```
-> "分析这个pcap中的TLS握手，找出random随机数和cipher_suites"
-> "提取第一个包的随机数和第二个包选中的加密套件"
-```
-
-### 第八章：ISAKMP 分析
-```
-> "分析ISAKMP流量，找出主模式的前四个包"
-> "提取IKE密钥交换中的DH公钥和证书"
-```
-
-### 第九章：数字证书分析
-```
-> "解析流量中的证书，提取公钥和签名值"
-> "根据证书序列号找到对应的公钥"
-```
-
-### 第七章：SM2 签名验签
-```
-> "提取SM2签名值(r,s)和公钥，准备验签"
-> "找出签名报文和签名原文"
-```
-
-### 第六章：SM3 摘要
-```
-> "从证书中提取国密SM3摘要值"
-```
-
-## 端点说明
-
-| 端点 | 方法 | 描述 |
-|-----|------|------|
-| `/` | GET | 状态页面 |
-| `/status` | GET | 状态页面 |
-| `/sse` | GET | SSE 长连接端点，返回 `text/event-stream` |
-| `/messages` | POST | JSON-RPC 消息接收端点 |
-
-## SSE 协议流程
-
-```
-1. Client ──GET /sse──────────────────────────► Server
-2. Client ◄──event: endpoint, data: /messages?session_id=xxx── Server
-3. Client ──POST /messages?session_id=xxx────► Server
-   (JSON-RPC: initialize)
-4. Client ◄──event: message, data: {result}─── Server
-5. Client ──POST /messages (tools/list)──────► Server
-6. Client ◄──event: message, data: {tools}─── Server
-7. Client ──POST /messages (tools/call)──────► Server
-8. Client ◄──event: message, data: {content}─ Server
-```
-
-## 常见问题
-
-### Q: 为什么看不到网络接口？
-A: 列出网络接口需要管理员权限。请以管理员身份运行 PowerShell/终端后启动服务器。
-
-### Q: Cursor 连接失败怎么办？
-1. 确认服务器已启动且在 3000 端口运行
-2. 检查 `mcp.json` 配置是否正确（使用 `url` 而非 `serverUrl`）
-3. 访问 http://127.0.0.1:3000/status 确认服务器状态
-4. 重启 Cursor 刷新 MCP 连接
-
-### Q: tshark 命令找不到？
-确保 Wireshark 已安装且 tshark 在系统 PATH 中。可以通过 `--tshark-path` 参数指定完整路径：
-```bash
-python rainy_mcp.py --tshark-path "C:\Program Files\Wireshark\tshark.exe"
-```
-
-## 技术栈
-
-- **Web 框架**: Starlette (ASGI)
-- **服务器**: Uvicorn
-- **协议**: MCP over SSE (Server-Sent Events)
-- **后端工具**: tshark (Wireshark CLI)
-
-## 许可证
-
-MIT License
+This server binds to `127.0.0.1` by default and is intended for passive analysis of authorized captures. See [SECURITY.md](SECURITY.md) for vulnerability reporting. Released under the MIT License.
