@@ -108,7 +108,7 @@ Configure your MCP client (e.g., `mcp.json`):
 ## Troubleshooting
 
 - **Missing interfaces**: Live capture requires elevated privileges (Administrator on Windows or `root`/capture group on Linux).
-- **`tshark` not found**: Pass `--tshark-path` explicitly (e.g., `python rainy_mcp.py --tshark-path "C:\Program Files\Wireshark	shark.exe"`).
+- **`tshark` not found**: Pass `--tshark-path` explicitly (e.g., `python rainy_mcp.py --tshark-path "C:\Program Files\Wireshark\tshark.exe"`).
 
 ## Security & License
 
